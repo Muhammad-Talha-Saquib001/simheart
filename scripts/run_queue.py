@@ -39,6 +39,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from simheart.memory import meminfo
+
 ROOT = Path(__file__).resolve().parents[1]
 QUEUE = ROOT / "outputs" / "queue"
 MEMORY_LOG = ROOT / "outputs" / "overnight_memory.csv"
@@ -61,18 +63,6 @@ def log(message: str) -> None:
 
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-
-
-def meminfo() -> dict[str, float]:
-    """MemAvailable and swap used, in GB."""
-    values = {}
-    for line in Path("/proc/meminfo").read_text().splitlines():
-        key, rest = line.split(":", 1)
-        values[key] = int(rest.split()[0]) / 1024**2
-    return {
-        "available": values["MemAvailable"],
-        "swap_used": values["SwapTotal"] - values["SwapFree"],
-    }
 
 
 def group_rss_gb(session: int) -> float:

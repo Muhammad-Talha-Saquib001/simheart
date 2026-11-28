@@ -30,7 +30,9 @@ Steps (each a separate process; the script stops at the first failure):
           train-on-synthetic, summary (Phase 15)
    27-29. Small-class stabilisation (S, F): 12 GAN runs (~1.3 h), evaluation, summary
           (Phase 16)
-   30. build_report_assets.py    outputs/report/ (tables, figures, results.md)
+   30. evaluate_fidelity_extras.py  discriminative score, wave intervals, embeddings
+       (the proposal's remaining measures; CPU pool sized to free memory, then GPU)
+   31. build_report_assets.py    outputs/report/ (tables, figures, results.md)
 
 Steps whose output is named in STEPS are skipped when it exists (use --redo to repeat them);
 training and classifier steps skip finished models themselves; the rest always run. For a
@@ -293,6 +295,11 @@ STEPS: list[tuple[str, list[str], str | None]] = [
         "outputs/tables/generator_eval_sn.csv",
     ),  # fmt: skip
     ("Stabilisation: summary", ["summarize_small_class_fix.py"], None),
+    (
+        "Proposal measures",
+        ["evaluate_fidelity_extras.py"],
+        "outputs/tables/discriminative_score.csv",
+    ),
     ("Report assets", ["build_report_assets.py"], None),
 ]
 # The first step of the Phase 14-16 batch (scripts/run_queue.py runs from here).
