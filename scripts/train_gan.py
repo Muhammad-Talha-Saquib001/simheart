@@ -66,11 +66,16 @@ def plot_curves(result, title: str, path: Path) -> None:
     axes[0].set_title("Losses (moving average of 20 logs)")
     axes[0].legend(fontsize=8)
 
-    axes[1].plot(it, smooth(train["d_real"]), label="D(real)")
-    axes[1].plot(it, smooth(train["d_fake"]), label="D(generated)")
-    axes[1].axhline(0.5, color="grey", linestyle=":")
-    axes[1].set_ylim(0, 1)
-    axes[1].set_title("Discriminator output (probability of 'real')")
+    if "critic_real" in train:  # WGAN-GP (Phase 17): raw critic scores, no probabilities
+        axes[1].plot(it, smooth(train["critic_real"] - train["critic_fake"]),
+                     label="critic(real) − critic(generated)")  # fmt: skip
+        axes[1].set_title("Critic gap (Wasserstein estimate)")
+    else:
+        axes[1].plot(it, smooth(train["d_real"]), label="D(real)")
+        axes[1].plot(it, smooth(train["d_fake"]), label="D(generated)")
+        axes[1].axhline(0.5, color="grey", linestyle=":")
+        axes[1].set_ylim(0, 1)
+        axes[1].set_title("Discriminator output (probability of 'real')")
     axes[1].legend(fontsize=8)
 
     ax = axes[2]

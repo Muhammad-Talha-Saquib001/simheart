@@ -113,3 +113,35 @@ def test_stabilised_training_runs_and_label_smoothing_changes_only_the_discrimin
     assert logs[0.9]["loss_d"] != logs[1.0]["loss_d"]
     assert logs[0.9]["d_real"] == pytest.approx(logs[1.0]["d_real"])
     assert GanTrainConfig().real_label == 1.0 and not GanTrainConfig().discriminator_spectral_norm
+
+
+def test_gradient_penalty_is_zero_for_a_unit_slope_critic_and_positive_otherwise():
+    from simheart.training.gan import gradient_penalty
+
+    real, fake = torch.randn(8, 216), torch.randn(8, 216)
+    direction = torch.randn(216)
+    unit = lambda x: x @ (direction / direction.norm())  # noqa: E731  gradient norm exactly 1
+    steep = lambda x: 3 * x @ (direction / direction.norm())  # noqa: E731  gradient norm 3
+    assert gradient_penalty(unit, real, fake).item() == pytest.approx(0.0, abs=1e-6)
+    assert gradient_penalty(steep, real, fake).item() == pytest.approx(4.0, rel=1e-4)
+
+
+def test_wgan_gp_training_runs_with_a_batch_norm_free_critic(tmp_path):
+    time = np.linspace(-1, 1, 216)
+    beats = np.exp(-((time / 0.1) ** 2))[None] * np.random.default_rng(0).uniform(0.5, 1, (64, 1))
+    torch.manual_seed(0)
+    config = GanTrainConfig(
+        iterations=2, batch_size=8, log_every=1, eval_every=1, snapshot_every=1, n_eval=16,
+        loss="wgan_gp", critic_steps=2, g_steps_per_d_step=1,
+    )  # fmt: skip
+    result = train_gan(beats[:48], beats[48:], config, torch.device("cpu"), tmp_path)
+    row = result.train_log[-1]
+    assert {"critic_real", "critic_fake", "gradient_penalty"} <= row.keys() and "d_real" not in row
+    assert np.isfinite([row["loss_d"], row["loss_g_adversarial"], row["gradient_penalty"]]).all()
+    assert row["gradient_penalty"] >= 0
+    assert load_generator(tmp_path / "best.pt") is not None
+    critic = torch.load(tmp_path / "best.pt", weights_only=True)["discriminator"]
+    assert not any("running_mean" in k for k in critic)  # no batch normalisation in the critic
+    with pytest.raises(ValueError, match="loss"):
+        bad = GanTrainConfig(loss="hinge")
+        train_gan(beats[:48], beats[48:], bad, torch.device("cpu"), tmp_path)

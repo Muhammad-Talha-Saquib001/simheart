@@ -10,6 +10,14 @@ Losses (Goodfellow et al., 2014; as in the SimGANs paper):
 * generator:     −log D(G(z))  (+ the extra term, if any)
 
 computed from logits with ``BCEWithLogitsLoss`` for numerical stability.
+
+With ``loss="wgan_gp"`` (Phase 17, Gulrajani et al., 2017) the discriminator is a critic
+with a raw score, trained ``critic_steps`` times per iteration on
+
+* critic:    mean critic(G(z)) − mean critic(x) + gp_weight · (‖∇ critic(x̂)‖ − 1)²
+* generator: −mean critic(G(z))  (+ the extra term, if any)
+
+where x̂ are random mixes of real and generated beats. The critic has no batch normalisation.
 """
 
 from collections.abc import Callable
@@ -53,6 +61,18 @@ class GanTrainConfig:
     # label smoothing; the generator's target stays 1).
     discriminator_spectral_norm: bool = False
     real_label: float = 1.0
+    # Loss (Phase 17): "bce" (the paper's) or "wgan_gp" (Wasserstein with gradient penalty).
+    loss: str = "bce"
+    gp_weight: float = 10.0
+    critic_steps: int = 5  # critic updates per iteration (wgan_gp only)
+
+
+def gradient_penalty(critic: nn.Module, real: torch.Tensor, fake: torch.Tensor) -> torch.Tensor:
+    """WGAN-GP penalty: mean (‖∇ critic(x̂)‖ − 1)² over random mixes x̂ of real and fake beats."""
+    alpha = torch.rand(real.size(0), 1, device=real.device)
+    mix = (alpha * real + (1 - alpha) * fake).requires_grad_(True)
+    (grad,) = torch.autograd.grad(critic(mix).sum(), mix, create_graph=True)
+    return ((grad.norm(2, dim=1) - 1) ** 2).mean()
 
 
 def warmup_factor(iteration: int, warmup: int) -> float:
@@ -110,7 +130,12 @@ def train_gan(
     real_val = torch.as_tensor(beats_val, dtype=torch.float32, device=device)
 
     generator = Generator().to(device)
-    discriminator = Discriminator(config.discriminator_spectral_norm).to(device)
+    if config.loss not in ("bce", "wgan_gp"):
+        raise ValueError(f"loss must be bce or wgan_gp, got {config.loss!r}")
+    wgan = config.loss == "wgan_gp"
+    discriminator = Discriminator(
+        config.discriminator_spectral_norm, batch_norm=False if wgan else None
+    ).to(device)
     generator.apply(init_weights)
     discriminator.apply(init_weights)
     if config.discriminator_spectral_norm:  # after initialising, so G starts as without it
@@ -148,24 +173,29 @@ def train_gan(
         return torch.randn(n, NOISE_DIM, device=device)
 
     for iteration in range(1, config.iterations + 1):
-        real = real_train[torch.randint(len(real_train), (config.batch_size,), device=device)]
         ones = torch.ones(config.batch_size, device=device)
         zeros = torch.zeros(config.batch_size, device=device)
 
-        # Discriminator: real beats -> 1, generated beats -> 0.
-        opt_d.zero_grad()
-        logits_real = discriminator(real)
-        logits_fake = discriminator(generator(noise(config.batch_size)).detach())
-        loss_d = bce(logits_real, ones * config.real_label) + bce(logits_fake, zeros)
-        loss_d.backward()
-        opt_d.step()
+        for _ in range(config.critic_steps if wgan else 1):
+            real = real_train[torch.randint(len(real_train), (config.batch_size,), device=device)]
+            opt_d.zero_grad()
+            fake = generator(noise(config.batch_size)).detach()
+            logits_real = discriminator(real)
+            logits_fake = discriminator(fake)
+            if wgan:  # critic: score real beats higher than generated ones, gradients near 1
+                gp = gradient_penalty(discriminator, real, fake.view_as(real))
+                loss_d = logits_fake.mean() - logits_real.mean() + config.gp_weight * gp
+            else:  # discriminator: real beats -> 1, generated beats -> 0
+                loss_d = bce(logits_real, ones * config.real_label) + bce(logits_fake, zeros)
+            loss_d.backward()
+            opt_d.step()
 
         # Generator: make the discriminator call generated beats real (fresh noise each step).
         for _ in range(config.g_steps_per_d_step):
             opt_g.zero_grad()
             fake = generator(noise(config.batch_size))
             logits_gen = discriminator(fake)
-            loss_adv = bce(logits_gen, ones)
+            loss_adv = -logits_gen.mean() if wgan else bce(logits_gen, ones)
             extra = (
                 extra_generator_loss(fake)
                 if extra_generator_loss
@@ -177,17 +207,25 @@ def train_gan(
             opt_g.step()
 
         if iteration % config.log_every == 0:
-            result.train_log.append(
-                {
-                    "iteration": iteration,
-                    "loss_d": loss_d.item(),
-                    "loss_g_adversarial": loss_adv.item(),
-                    "loss_g_extra": extra.item(),
-                    "extra_factor": warmup_factor(iteration, config.extra_warmup),
+            row = {
+                "iteration": iteration,
+                "loss_d": loss_d.item(),
+                "loss_g_adversarial": loss_adv.item(),
+                "loss_g_extra": extra.item(),
+                "extra_factor": warmup_factor(iteration, config.extra_warmup),
+            }
+            if wgan:  # raw critic scores; their gap estimates the Wasserstein distance
+                row |= {
+                    "critic_real": logits_real.mean().item(),
+                    "critic_fake": logits_fake.mean().item(),
+                    "gradient_penalty": gp.item(),
+                }
+            else:
+                row |= {
                     "d_real": torch.sigmoid(logits_real).mean().item(),
                     "d_fake": torch.sigmoid(logits_fake).mean().item(),
                 }
-            )
+            result.train_log.append(row)
 
         if iteration % config.snapshot_every == 0 or iteration == config.iterations:
             result.snapshots[iteration] = generate(generator, snapshot_noise).cpu().numpy()

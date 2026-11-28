@@ -30,6 +30,8 @@ EXTRA_METHODS: tuple[str, ...] = (
     "abl_gaussian",
     "dcgan_sn",  # Phase 16 small-class stabilisation (decision log §23)
     "simdcgan_sn",
+    "dcgan_wgan",  # Phase 17 WGAN-GP (decision log §30)
+    "simdcgan_wgan",
 )
 ALL_METHODS: tuple[str, ...] = (*METHODS, *EXTRA_METHODS)
 

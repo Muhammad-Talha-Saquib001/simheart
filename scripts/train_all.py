@@ -32,6 +32,9 @@ MODELS = {
     # Phase 16 small-class stabilisation (S, F), decision log §23
     "dcgan_sn": "configs/dcgan_sn.yaml",
     "simdcgan_sn": "configs/simdcgan_sn.yaml",
+    # Phase 17 WGAN-GP for the small classes (S, F), decision log §30
+    "dcgan_wgan": "configs/dcgan_wgan.yaml",
+    "simdcgan_wgan": "configs/simdcgan_wgan.yaml",
 }
 
 

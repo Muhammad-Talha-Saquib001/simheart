@@ -61,15 +61,17 @@ class Discriminator(nn.Module):
 
     With ``spectral_norm=True`` (Phase 16) the batch normalisation is left out; call
     :func:`add_spectral_norm` after initialising the weights to normalise every convolution.
+    ``batch_norm=False`` leaves it out without spectral normalisation (the WGAN-GP critic,
+    Phase 17: its gradient penalty is per beat, which batch normalisation would mix).
     """
 
-    def __init__(self, spectral_norm: bool = False) -> None:
+    def __init__(self, spectral_norm: bool = False, batch_norm: bool | None = None) -> None:
         super().__init__()
         layers: list[nn.Module] = []
         last = len(_DISCRIMINATOR_LAYERS) - 1
         for i, (c_in, c_out, k, s, p) in enumerate(_DISCRIMINATOR_LAYERS):
             layers.append(nn.Conv1d(c_in, c_out, k, s, p, bias=False))
-            if 0 < i < last and not spectral_norm:
+            if 0 < i < last and (not spectral_norm if batch_norm is None else batch_norm):
                 layers.append(nn.BatchNorm1d(c_out))
             if i != last:
                 layers.append(nn.LeakyReLU(0.2, inplace=True))
