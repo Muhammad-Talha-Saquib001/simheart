@@ -72,11 +72,20 @@ def _require_finite(beats: api.Beats) -> api.Beats:
     return beats
 
 
+def _without_paths(error: Exception) -> str:
+    """The error message with the bundle's location shortened to its folder name.
+
+    Messages go to the browser; where the files sit on this computer is not its business.
+    """
+    folder = api.model_dir()
+    return str(error).replace(str(folder.resolve()), folder.name).replace(str(folder), folder.name)
+
+
 def _bundle_error() -> str | None:
     try:
         api.available_models()
     except FileNotFoundError as error:
-        return str(error)
+        return _without_paths(error)
     return None
 
 
@@ -85,9 +94,9 @@ def _call(fn, *args, **kwargs):
     try:
         return fn(*args, **kwargs)
     except FileNotFoundError as error:
-        raise HTTPException(503, f"Model bundle not available: {error}") from error
+        raise HTTPException(503, f"Model bundle not available: {_without_paths(error)}") from error
     except (ValueError, KeyError) as error:
-        raise HTTPException(400, str(error)) from error
+        raise HTTPException(400, _without_paths(error)) from error
 
 
 @app.get("/api/status")
@@ -97,7 +106,7 @@ def status() -> dict:
         "ok": True,
         "bundle": error is None,
         "bundle_error": error,
-        "model_dir": str(api.model_dir()),
+        "model_dir": api.model_dir().name,  # the folder name only: no paths to the browser
         "notice": api.SYNTHETIC_NOTICE,
         "beat_types": list(api.BEAT_TYPES),
         "model_names": list(api.MODELS),

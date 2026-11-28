@@ -52,6 +52,7 @@ def test_status_reports_the_bundle_and_notice(client):
         {"model": "simdcgan", "beat_type": "V", "seed": 0, "is_default": True}
     ]
     assert body["param_space"]["b_min"] == pytest.approx(0.02)
+    assert body["model_dir"] == api.model_dir().name and "/" not in body["model_dir"]
 
 
 def test_generated_and_real_beats_say_what_they_are(client):
@@ -147,7 +148,9 @@ def test_status_without_a_bundle_still_answers(client, tmp_path):
     try:
         body = client.get("/api/status").json()
         assert body["ok"] and not body["bundle"] and "not found" in body["bundle_error"]
-        assert client.get("/api/real").status_code == 503
+        assert str(tmp_path) not in body["bundle_error"]  # no paths to the browser
+        missing = client.get("/api/real")
+        assert missing.status_code == 503 and str(tmp_path) not in missing.json()["detail"]
         assert client.get("/api/generate", params={"seed": 0}).status_code == 503
     finally:
         api.set_model_dir(previous)
