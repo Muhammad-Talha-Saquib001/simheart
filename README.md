@@ -14,6 +14,7 @@ python3 -m venv .venv
 
 `requirements.txt` pins the exact versions used for the reported results.
 `--no-cache-dir` stops pip from keeping a copy of the downloads (PyTorch is about 3 GB) in your home folder.
+pip unpacks packages in the system's temporary folder; if it reports "No space left on device" (for example where `/tmp` is a small RAM disk), run the install with `TMPDIR` set to a folder on a larger disk, e.g. `mkdir -p .tmp && TMPDIR=.tmp .venv/bin/pip install ...`, then delete `.tmp`.
 
 Check that PyTorch sees the GPU:
 
@@ -171,9 +172,13 @@ npm test         # simulator parity and gradient checks
 ## Tests
 
 ```bash
+.venv/bin/pip install --no-cache-dir fastapi uvicorn httpx   # once; the server tests need them
 .venv/bin/python -m pytest
 .venv/bin/python -m ruff check .
 ```
+
+Without FastAPI and httpx, the server tests are skipped (pytest lists them as skipped), and
+the dataset count tests are skipped until `scripts/prepare_data.py` has run.
 
 ## Data source
 

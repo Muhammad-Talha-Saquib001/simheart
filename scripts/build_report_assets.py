@@ -196,6 +196,28 @@ INTERPRETATION = {
         "setting each (decision log §23); a milder variant (for example spectral "
         "normalisation with batch normalisation kept) was not tested."
     ),
+    "proposal": (
+        "**Interpretation** (written after the run of 28 November 2026; 3 seeds, "
+        "descriptive). *Discriminative score:* the classifier tells every synthetic source "
+        "from real beats almost perfectly (score 0.35-0.50, AUC 0.97-1.00 for every run of "
+        "every source), while real against real stays at chance (score 0.00-0.01, AUC "
+        "0.47-0.58), so the measure itself works. None of the sources, simulator included, "
+        "passes as real to a trained classifier, and the score is too close to its ceiling "
+        "to rank the generators; MMD (section 3) remains the measure that separates them. "
+        "*Wave intervals:* on S, the simulator's Q-S and Q-to-T-offset times (89-100 ms, "
+        "386-394 ms) are closest to the real 92 and 403 ms; both GANs give shorter Q-S "
+        "(DCGAN 61-72, SimDCGAN 53-89 ms). On F, SimDCGAN is close to real on both (Q-S "
+        "219-236 vs 233 ms; Q-to-T 378-411 vs 408 ms) and DCGAN varies widely between seeds "
+        "(Q-S 83-225 ms). On V the detector finds the waves in only 71 % of real beats and "
+        "the T offset in 55 %, so V intervals are not reliable (the failed SimDCGAN seed 2 "
+        "shows as a 14 ms Q-S). *Embeddings* (seed 0): in PCA the four sources mostly cover "
+        "the same region. t-SNE separates more: on F, SimDCGAN beats lie along the real "
+        "ones while DCGAN beats form clusters of their own; on S and V both GANs form "
+        "clusters that no real beat reaches. Simulator beats mix with real ones on V and F "
+        "and only partly on S. *What this means:* no source, simulator included, is "
+        "indistinguishable from real data to a trained classifier. On F, SimDCGAN is closer "
+        "to real than DCGAN in wave timing and in the t-SNE map; on S it is not."
+    ),
     "bootstrap": (
         "**Interpretation.** *Primary comparisons (V, 1x):* SimDCGAN beats DCGAN by +0.036 "
         "AP, with a 95 % interval of [-0.001, +0.090]; the difference is above 0 in 97 % of "
@@ -419,6 +441,74 @@ def supplementary_tables(tables: dict, names: dict) -> None:
                 ("euler", "Euler ↓"),
                 ("hf", "Power > 40 Hz ↓"),
                 ("d", "D(real) − D(gen), late"),
+            ],
+        )
+
+
+def proposal_tables(tables: dict) -> None:
+    """Tables for section 3d (the proposal's remaining measures); empty strings if not run."""
+    tables["discriminative"] = tables["wave_intervals"] = ""
+    order = {"real": 0, "simulator": 1, "dcgan": 2, "simdcgan": 3}
+    classes = {"S": 0, "V": 1, "F": 2}
+
+    def summary(rows: list[dict], key: str, digits: int) -> str:
+        values = [float(r[key]) for r in rows if r[key] != ""]
+        if not values:
+            return "not found"
+        return fmt(*mean_std(values), digits) if len(rows) > 1 else f"{values[0]:.{digits}f}"
+
+    scores = read_csv(TABLES / "discriminative_score.csv")
+    if scores:
+        groups = defaultdict(list)
+        for r in scores:
+            groups[(r["class"], r["method"])].append(r)
+        tables["discriminative"] = markdown_table(
+            [
+                {
+                    "class": c,
+                    "method": m,
+                    "score": summary(rows, "score", 3),
+                    "auc": summary(rows, "auc", 3),
+                    "n": len(rows) if m != "real" else "reference",
+                }
+                for (c, m), rows in sorted(
+                    groups.items(), key=lambda g: (classes[g[0][0]], order[g[0][1]])
+                )
+            ],
+            [
+                ("class", "Class"),
+                ("method", "Source"),
+                ("score", "Discriminative score ↓"),
+                ("auc", "AUC (0.5 = can't tell)"),
+                ("n", "Seeds"),
+            ],
+        )
+    waves = read_csv(TABLES / "wave_intervals.csv")
+    if waves:
+        groups = defaultdict(list)
+        for r in waves:
+            groups[(r["class"], r["method"])].append(r)
+        tables["wave_intervals"] = markdown_table(
+            [
+                {
+                    "class": c,
+                    "method": m,
+                    "qs_found": summary(rows, "qs_found", 2),
+                    "qs": summary(rows, "qs_median_ms", 0),
+                    "qt_found": summary(rows, "qt_found", 2),
+                    "qt": summary(rows, "qt_median_ms", 0),
+                }
+                for (c, m), rows in sorted(
+                    groups.items(), key=lambda g: (classes[g[0][0]], order[g[0][1]])
+                )
+            ],
+            [
+                ("class", "Class"),
+                ("method", "Source"),
+                ("qs_found", "Q and S found"),
+                ("qs", "Median Q-S (ms)"),
+                ("qt_found", "T offset found"),
+                ("qt", "Median Q to T offset (ms)"),
             ],
         )
 
@@ -911,6 +1001,7 @@ def main() -> None:
         ],
     )
     supplementary_tables(tables, names)
+    proposal_tables(tables)
     tables["tstr"] = markdown_table(
         tstr_rows,
         [
@@ -1077,6 +1168,32 @@ def main() -> None:
         tables["small_class_fix"] or "*Not run (scripts/summarize_small_class_fix.py).*",
         "",
         INTERPRETATION["stabilisation"] if tables["small_class_fix"] else "",
+        "",
+        "## 3d. Supplementary: measures from the proposal",
+        "",
+        "Measures promised in the project proposal (section 7) but not in the original "
+        "pipeline, added on 28 November 2026 with scripts/evaluate_fidelity_extras.py on the "
+        "saved synthetic sets (no retraining). Every source is compared with the class's real "
+        "*training* beats, the beats the generators learned from (decision log §29). "
+        "*Discriminative score:* the project's ResNet learns real vs synthetic on one half "
+        "of the real beats plus as many synthetic beats, and is scored on the other half "
+        "plus as many unseen synthetic beats: |accuracy − 0.5|, 0 when it can't tell them "
+        "apart, 0.5 when it always can; mean ± sd over the 3 generator seeds.",
+        "",
+        tables["discriminative"] or "*Not run (scripts/evaluate_fidelity_extras.py).*",
+        "",
+        '*Wave intervals* (NeuroKit2 wave detection, "peak" method, 500 beats per source): '
+        "the share of beats where the Q and S peaks and the T offset are found, and the "
+        "median Q-S and Q-to-T-offset intervals. These are peak-to-peak and peak-to-offset "
+        "times, shorter than clinical QRS and QT, and a T offset after the 400 ms window "
+        "counts as not found. Compare each source only with the real row of its class.",
+        "",
+        tables["wave_intervals"] or "*Not run (scripts/evaluate_fidelity_extras.py).*",
+        "",
+        "*Embeddings:* `embedding_{S,V,F}.png` show PCA and t-SNE of real training beats "
+        "and the seed-0 simulator, DCGAN and SimDCGAN beats, the same number of each.",
+        "",
+        INTERPRETATION["proposal"] if tables["discriminative"] else "",
         "",
         "## 4. Augmentation: detection on unseen patients (DS2)",
         "",
@@ -1287,6 +1404,7 @@ def main() -> None:
         "v_ten_seeds.png",
         "ablation.png",
         "small_class_fix.png",
+        "embedding_*.png",
         "api_demo.png",
     ]:
         for path in FIGURES.glob(pattern):

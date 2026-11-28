@@ -3,6 +3,7 @@ import { backend, useTwin, type BeatsResponse } from "../backend";
 import { TIME_MS } from "../engine/ecgsyn";
 import { envelope, hfFraction, meanPairwise, medianOf, mmdRbf } from "../engine/metrics";
 import { C, Legend, TracePlot } from "../ui/Plot";
+import { Hint } from "../ui/Hint";
 import { Panel, Seg, Steps } from "../ui/controls";
 
 type Cls = "S" | "V" | "F";
@@ -193,9 +194,9 @@ export function Generate() {
               <thead>
                 <tr>
                   <th>source</th>
-                  <th className="num" title="How different the batch is from the real beats. Lower is better; the real row is the noise floor">MMD² vs real ↓</th>
-                  <th className="num" title="Average distance between two beats in the batch (×10⁻³). Too low means the generator repeats itself">diversity</th>
-                  <th className="num" title="Share of the signal's power above 40 Hz. Higher means a more jagged, noisier beat">HF &gt;40 Hz ↓</th>
+                  <th className="num">MMD² vs real ↓<Hint text="How different the batch is from the real beats. Lower is better; the real row is the noise floor" label="MMD² vs real" /></th>
+                  <th className="num">diversity<Hint text="Average distance between two beats in the batch (×10⁻³). Too low means the generator repeats itself" label="diversity" /></th>
+                  <th className="num">HF &gt;40 Hz ↓<Hint text="Share of the signal's power above 40 Hz. Higher means a more jagged, noisier beat" label="HF >40 Hz" /></th>
                 </tr>
               </thead>
               <tbody>

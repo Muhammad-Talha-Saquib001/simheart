@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type ReactNode } from "react";
+import { Hint } from "./Hint";
 
 export function Panel({
   title,
@@ -56,8 +57,11 @@ export function Seg<T extends string | number>({
 
 export function Readout({ k, v, unit, sub, color, help }: { k: string; v: ReactNode; unit?: string; sub?: ReactNode; color?: string; help?: string }) {
   return (
-    <div className="readout" title={help}>
-      <div className="readout-k">{k}</div>
+    <div className="readout">
+      <div className="readout-k">
+        {k}
+        {help && <Hint text={help} label={k} />}
+      </div>
       <div className="readout-v" style={{ color }}>
         {v}
         {unit && <small>{unit}</small>}
