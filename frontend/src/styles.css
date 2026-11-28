@@ -1156,11 +1156,67 @@ table.data tr:last-child td {
   margin-right: 4px;
 }
 
-[title] {
-  text-underline-offset: 3px;
+/* Help bubbles (ui/Hint.tsx): open on hover, keyboard focus, tap or click. */
+.hint-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  vertical-align: 1px;
+  border: 1px solid var(--text-4);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  font: italic 600 11px/1 var(--sans);
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: help;
 }
 
-.readout[title],
-th[title] {
-  cursor: help;
+.hint-btn:hover,
+.hint-btn[aria-expanded="true"] {
+  border-color: var(--twin);
+  color: var(--twin);
+}
+
+/* Bigger tap target on touch screens, same look. */
+@media (pointer: coarse) {
+  .hint-btn {
+    position: relative;
+  }
+  .hint-btn::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}
+
+.hint-pop {
+  position: fixed;
+  z-index: 50;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-3);
+  color: var(--text);
+  font: 400 13px/1.45 var(--sans);
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.5);
+  animation: hint-in 120ms ease-out;
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint-pop {
+    animation: none;
+  }
 }
