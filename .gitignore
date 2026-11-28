@@ -227,3 +227,6 @@ __marimo__/
 /exports/
 *.pt
 *.npz
+
+# Temporary folder for pip on machines with a small /tmp (README, Setup)
+.tmp/

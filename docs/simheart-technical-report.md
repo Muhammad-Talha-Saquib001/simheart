@@ -67,6 +67,11 @@ Each pair is **DCGAN / SimDCGAN**. Checkpoint seeds were 2 / 1 for S, 1 / 1 for 
 
 The prepared dataset contains **389 training, 25 validation and 388 test F beats**. Record 208 contributes 372 of the extracted training F beats, and record 213 contributes 362 of the extracted test F beats. PhysioNet lists 373 raw fusion annotations for record 208 and 362 for record 213. The extracted counts describe the beat windows retained for modeling. [PhysioNet records directory](https://physionet.org/files/mitdb/1.0.0/mitdbdir/records.htm).
 
+**Measures from the proposal.** Three further measures planned in the proposal were run on the saved synthetic sets (`results/results.md`, section 3d), each against the real training beats of the same class over three generator seeds.
+- **Discriminative score.** A ResNet trained to tell real from synthetic beats separated every source almost perfectly: AUC 0.97–1.00 for the simulator, DCGAN and SimDCGAN alike. Two disjoint halves of real beats stayed at chance (AUC 0.47–0.58), so no generator was indistinguishable from real data, and this measure did not rank the generators.
+- **Wave intervals.** These used NeuroKit2 wave detection; the values are peak-based times, shorter than clinical QRS and QT. On F, SimDCGAN was close to real (Q–S 219–236 ms against 233 ms; Q to T offset 378–411 ms against 408 ms), while DCGAN varied widely between seeds (Q–S 83–225 ms). On S, the simulator was closest to real, and both GANs gave a shorter Q–S. On V, the detector found the waves in only 71% of real beats, so V intervals are not reliable.
+- **PCA and t-SNE.** These showed SimDCGAN beats lying along the real ones for F, while DCGAN beats formed separate clusters. On S and V, both GANs formed clusters that no real beat reached.
+
 ### 3.3 Classifier results
 
 These are the recorded classifier outcomes from the SimHeart experiment results package (`results/results.md`, sections 4c–4e). The reported intervals for differences are paired 95% intervals based on 2,000 resamples of DS2 patients.
