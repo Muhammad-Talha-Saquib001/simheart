@@ -30,9 +30,12 @@ Steps (each a separate process; the script stops at the first failure):
           train-on-synthetic, summary (Phase 15)
    27-29. Small-class stabilisation (S, F): 12 GAN runs (~1.3 h), evaluation, summary
           (Phase 16)
-   30. evaluate_fidelity_extras.py  discriminative score, wave intervals, embeddings
+   30-32. WGAN-GP for the small classes (S, F): 12 GAN runs, evaluation, summary (Phase 17)
+   33-34. Beat timing (RR intervals) as classifier input: real-only control with timing
+          features, summary with patient-bootstrap intervals (Phase 18)
+   35. evaluate_fidelity_extras.py  discriminative score, wave intervals, embeddings
        (the proposal's remaining measures; CPU pool sized to free memory, then GPU)
-   31. build_report_assets.py    outputs/report/ (tables, figures, results.md)
+   36. build_report_assets.py    outputs/report/ (tables, figures, results.md)
 
 Steps whose output is named in STEPS are skipped when it exists (use --redo to repeat them);
 training and classifier steps skip finished models themselves; the rest always run. For a
@@ -295,6 +298,47 @@ STEPS: list[tuple[str, list[str], str | None]] = [
         "outputs/tables/generator_eval_sn.csv",
     ),  # fmt: skip
     ("Stabilisation: summary", ["summarize_small_class_fix.py"], None),
+    # Phase 17: WGAN-GP for the small classes (decision log §30).
+    (
+        "WGAN-GP: training",
+        [
+            "train_all.py",
+            "--classes",
+            "S",
+            "F",
+            "--models",
+            "dcgan_wgan",
+            "simdcgan_wgan",
+            "--seeds",
+            "0",
+            "1",
+            "2",
+        ],
+        None,
+    ),  # fmt: skip
+    (
+        "WGAN-GP: evaluate generators",
+        [
+            "evaluate_generators.py",
+            "--classes",
+            "S",
+            "F",
+            "--seeds",
+            "0",
+            "1",
+            "2",
+            "--models",
+            "dcgan_wgan",
+            "simdcgan_wgan",
+            "--table",
+            "outputs/tables/generator_eval_wgan.csv",
+        ],
+        "outputs/tables/generator_eval_wgan.csv",
+    ),  # fmt: skip
+    ("WGAN-GP: summary", ["summarize_small_class_fix.py", "--variant", "wgan"], None),
+    # Phase 18: beat timing as classifier input (decision log §31).
+    ("Timing: classifiers", ["run_augmentation.py", "--rr", "--settings", PILOT_CHOICE], None),
+    ("Timing: summary", ["summarize_rr.py"], None),
     (
         "Proposal measures",
         ["evaluate_fidelity_extras.py"],

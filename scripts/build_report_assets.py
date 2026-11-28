@@ -196,6 +196,42 @@ INTERPRETATION = {
         "setting each (decision log §23); a milder variant (for example spectral "
         "normalisation with batch normalisation kept) was not tested."
     ),
+    # Written after the Phase 17 and 18 runs (filled in once their results exist).
+    "wgan": (
+        "**Interpretation** (written after the run of 29 November 2026; 3 seeds, "
+        "descriptive). *No collapse:* all 12 WGAN-GP runs pass the §19 rule (diversity "
+        "0.83-1.66), where all 12 spectral-normalisation runs failed (section 3c). *Against "
+        "the success rule fixed before the runs* (no failed run and mean MMD at or below the "
+        "main runs'): only F SimDCGAN meets it (MMD 0.131 → 0.089; diversity 0.77 → 1.00; "
+        "Euler 7.4 → 3.7, 3/3 seeds). Its MMD is lower in only 1 of 3 paired seeds, though: "
+        "the main mean is raised by seed 1 (0.224); the WGAN-GP seeds (0.083-0.099) are the "
+        "steadiest F generators so far. S SimDCGAN stays level (0.115 → 0.119, 1/3 seeds "
+        "lower) with a much lower Euler score (14.6 → 6.3, 3/3). Both DCGAN variants get "
+        "worse: S 0.109 → 0.166 (0/3) and F 0.105 → 0.607 (0/3). On F, the WGAN-GP DCGAN "
+        "beats end in a jagged segment after an abrupt jump near 330 ms (seeds 0 and 2, "
+        "final-sample figures), which no real beat has; the SimDCGAN runs, trained with the "
+        "same loss, don't, most likely because the Euler loss penalises such a jump directly. "
+        "*What this means:* with WGAN-GP the Euler loss matters more than with the paper's "
+        "loss: it is what keeps the small-class generators realistic. WGAN-GP plus the Euler "
+        "loss is the best F generator in MMD, diversity and physiology, but these generators "
+        "were not tested as augmentation (S and F detection is at chance, section 4), and "
+        "the Euler weight was not re-tuned for the Wasserstein loss (decision log §30)."
+    ),
+    "rr": (
+        "**Interpretation** (written after the run of 29 November 2026; 3 seeds, "
+        "descriptive). *S, the primary comparison:* timing raised mean S AP from 0.067 to "
+        "0.110 (+0.043 [-0.005, +0.140], higher in 2 of 3 seeds) and F1 from 0.093 to 0.184 "
+        "(3 of 3 seeds). The interval just includes 0, so this is a hint, not evidence. The "
+        "gain is larger than any synthetic-beat setup gave S (at most +0.011, section 4), but "
+        "S detection stays weak (AP 0.11 at 3.7 % prevalence). *V:* AP barely moved (-0.012 "
+        "[-0.049, +0.010]), and precision at the paper's recall fell from 0.50 to 0.32 "
+        "(interval -0.224 to +0.016, 0 of 3 seeds higher); V beats also come early, so the "
+        "timing may blur V against other early beats at that operating point (not tested). "
+        "*F:* no change (AP 0.007). *What this means:* the timing the medical review pointed "
+        "to is usable by the classifier and moves S in the expected direction, more than "
+        "synthetic beats did, but with three seeds and a one-beat model the effect is "
+        "uncertain. A rhythm model (several beats, intervals on both sides) was not tested."
+    ),
     "proposal": (
         "**Interpretation** (written after the run of 28 November 2026; 3 seeds, "
         "descriptive). *Discriminative score:* the classifier tells every synthetic source "
@@ -292,9 +328,10 @@ def interval_text(r: dict) -> str:
 
 
 def supplementary_tables(tables: dict, names: dict) -> None:
-    """Tables for sections 3c, 4e and 4f (Phases 14-16); empty strings if not run."""
+    """Tables for sections 3c, 3e, 4e, 4f and 4g (Phases 14-18); empty strings if not run."""
     for key in ("v10_cells", "v10_comparisons", "v10_tstr", "v10_correlations",
-                "ablation_summary", "ablation_comparisons", "small_class_fix"):  # fmt: skip
+                "ablation_summary", "ablation_comparisons", "small_class_fix",
+                "wgan_small_class", "rr_timing"):  # fmt: skip
         tables[key] = ""
     seeds10 = " / ".join(str(s) for s in range(10))
     if (TABLES / "v_ten_seeds_comparisons.csv").exists():
@@ -441,6 +478,62 @@ def supplementary_tables(tables: dict, names: dict) -> None:
                 ("euler", "Euler ↓"),
                 ("hf", "Power > 40 Hz ↓"),
                 ("d", "D(real) − D(gen), late"),
+            ],
+        )
+    if (TABLES / "wgan_small_class_summary.csv").exists():
+        pair = lambda r, k, d=3: (  # noqa: E731
+            f"{float(r[k + '_plain']):.{d}f} → {float(r[k + '_stabilised']):.{d}f}"
+        )
+        tables["wgan_small_class"] = markdown_table(
+            [
+                {
+                    "class": r["class"],
+                    "model": r["model"],
+                    "mmd": pair(r, "mmd"),
+                    "mmd_wins": f"{r['mmd_seeds_better']}/3",
+                    "div": pair(r, "diversity_ratio", 2),
+                    "euler": pair(r, "euler_best_median", 1),
+                    "hf": pair(r, "hf_fraction_median"),
+                    "failed": f"{round(3 * float(r['failed_plain']))}/3 → "
+                    f"{round(3 * float(r['failed_stabilised']))}/3",
+                }
+                for r in read_csv(TABLES / "wgan_small_class_summary.csv")
+            ],
+            [
+                ("class", "Class"),
+                ("model", "Model"),
+                ("mmd", "MMD ↓"),
+                ("mmd_wins", "Seeds with lower MMD"),
+                ("div", "Diversity"),
+                ("euler", "Euler ↓"),
+                ("hf", "Power > 40 Hz ↓"),
+                ("failed", "Failed runs (§19 rule)"),
+            ],
+        )
+    if (TABLES / "rr_timing.csv").exists():
+        rows = read_csv(TABLES / "rr_timing.csv")
+        name = {"ap": "Test AP", "p_at_r": "Precision @ paper recall", "f1": "F1"}
+        tables["rr_timing"] = markdown_table(
+            [
+                {
+                    "class": r["class"],
+                    "metric": name[r["metric"]] + (" (primary)" if r["primary"] == "True" else ""),
+                    "control": fmt(float(r["control"]), float(r["control_sd"])),
+                    "timing": fmt(float(r["timing"]), float(r["timing_sd"])),
+                    "diff": interval_text(r)
+                    if r["low"] not in ("", "nan")
+                    else f"{float(r['diff']):+.3f}",
+                    "seeds": f"{r['seeds_better']}/3",
+                }
+                for r in rows
+            ],
+            [
+                ("class", "Class"),
+                ("metric", "Measure"),
+                ("control", "Real only"),
+                ("timing", "Real only + timing"),
+                ("diff", "Difference [95 % interval]"),
+                ("seeds", "Seeds where timing is higher"),
             ],
         )
 
@@ -1195,6 +1288,22 @@ def main() -> None:
         "",
         INTERPRETATION["proposal"] if tables["discriminative"] else "",
         "",
+        "## 3e. Supplementary: WGAN-GP for the small classes (S, F)",
+        "",
+        "Phase 17, not in the original plan: the fallback the proposal named for unstable "
+        "GAN training (decision log §30, fixed before the runs). Wasserstein loss with "
+        "gradient penalty (weight 10), a critic without batch normalisation, 5 critic updates "
+        "per generator update, Adam at 1e-4 with betas (0, 0.9), 5,000 iterations; the Euler "
+        "loss of SimDCGAN unchanged. DCGAN and SimDCGAN, S and F, seeds 0-2, each paired with "
+        "the main run of the same seed. Means over 3 seeds, main → WGAN-GP; a run fails if "
+        "its best checkpoint has diversity below 0.3 or more than 10 % of its power above "
+        "40 Hz (the §19 rule).",
+        "",
+        tables["wgan_small_class"]
+        or "*Not run (scripts/summarize_small_class_fix.py --variant wgan).*",
+        "",
+        INTERPRETATION["wgan"] if tables["wgan_small_class"] else "",
+        "",
         "## 4. Augmentation: detection on unseen patients (DS2)",
         "",
         pilot_text,
@@ -1327,6 +1436,19 @@ def main() -> None:
         "",
         INTERPRETATION["ablation"] if tables["ablation_summary"] else "",
         "",
+        "## 4g. Supplementary: beat timing as classifier input",
+        "",
+        "Phase 18, not in the original plan (decision log §31, fixed before the runs). The "
+        "real-only control of section 4 repeated with two timing features joined to every "
+        "beat: the time since the previous annotated beat, and that time divided by the mean "
+        "of the last 10 intervals (local rhythm). Same settings and seeds as the control; "
+        "paired patient-bootstrap differences (2,000 replicates). No synthetic beats: they "
+        "have no timing.",
+        "",
+        tables["rr_timing"] or "*Not run (scripts/summarize_rr.py).*",
+        "",
+        INTERPRETATION["rr"] if tables["rr_timing"] else "",
+        "",
         "## 5. Train on synthetic, test on real",
         "",
         tables["tstr"] or "*Not run.*",
@@ -1404,6 +1526,8 @@ def main() -> None:
         "v_ten_seeds.png",
         "ablation.png",
         "small_class_fix.png",
+        "wgan_small_class.png",
+        "rr_timing.png",
         "embedding_*.png",
         "api_demo.png",
     ]:

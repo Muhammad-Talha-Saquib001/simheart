@@ -65,9 +65,12 @@ After [setup](#setup) and [data preparation](#prepare-the-data), three commands 
 18. to 21. the main V comparison repeated over 10 generators per model (seeds 3–9 added): their evaluation, augmentation, train-on-synthetic and a summary;
 22. to 26. an ablation of the Euler loss on V (weight ¼× and 4×, best-of-16 pairing, the paper's Gaussian sampler; 10 seeds each, all with the warm-up): training, evaluation, augmentation at 1×, train-on-synthetic and a summary;
 27. to 29. a stabilisation attempt for the S and F GANs (spectral normalisation and label smoothing in the discriminator, 3 seeds): training, evaluation and a summary;
-30. the report package.
+30. to 32. WGAN-GP for the S and F GANs (the proposal's fallback for unstable training, 3 seeds): training, evaluation and a summary;
+33. and 34. beat timing as classifier input: the real-only classifier with two RR-interval features per beat, and a summary with patient-bootstrap intervals;
+35. the proposal's remaining measures: discriminative score, NeuroKit2 wave intervals and PCA/t-SNE embeddings;
+36. the report package.
 
-Steps 18–29 can also run unattended with `scripts/run_queue.py`: one step at a time, with step markers so a rerun resumes where it stopped, a free-memory watchdog and a progress log (see its docstring for the launch command).
+Steps 18–36 can also run unattended with `scripts/run_queue.py`: one step at a time, with step markers so a rerun resumes where it stopped, a free-memory watchdog and a progress log (see its docstring for the launch command).
 
 Decisions that could otherwise be tuned on test data follow pre-set rules that use validation data only (`simheart.reporting`):
 - **Classifier settings:** the learning rate with the best validation AP, then the best epoch count at that rate.
@@ -84,7 +87,7 @@ Settings live in `configs/` (`data`, `fitting`, `dcgan`, `simdcgan`, `classifier
 - detection on unseen patients (DS2) for every augmentation setup;
 - train-on-synthetic;
 - the relation to the SimGANs paper;
-- supplementary studies: training reliability, warm-up generators, 10 generators per model, the Euler-loss ablation and the small-class stabilisation attempt;
+- supplementary studies: training reliability, warm-up generators, 10 generators per model, the Euler-loss ablation, the small-class stabilisation attempt, WGAN-GP for the small classes and beat timing as classifier input;
 - deviations and limitations.
 
 `outputs/` isn't tracked by Git; regenerate it with the commands above.
@@ -137,14 +140,25 @@ what_if = api.simulate(fitted["params"], fitted["z0"])
 
 **Responsible use.** Synthetic beats are research artefacts. They are not clinically validated, must not be used for diagnosis, and must never be presented as real patient data. `Beats.synthetic` and `Beats.source` say what every result is.
 
+## Walkthrough notebook and example beats
+
+`notebooks/walkthrough.ipynb` walks through the API above (generation next to real beats, simulation, calibration and a what-if) and shows the main result tables. It is saved with its outputs, so it can be read without running it. To run it, it needs the model bundle in `exports/simheart-models/` and the results package in `outputs/report/`. Open it from the `notebooks/` folder with the project's `.venv` as the kernel:
+
+```bash
+.venv/bin/pip install --no-cache-dir notebook   # once
+.venv/bin/jupyter notebook notebooks/walkthrough.ipynb
+```
+
+`examples/` holds a small, labelled example set: 20 synthetic beats per class from the simulator, DCGAN and SimDCGAN, as CSV files in which every row is marked `synthetic=true` (see `examples/README.md`). `scripts/export_examples.py` rewrites them from the synthetic sets.
+
 ## SimHeart console (web user interface)
 
 `frontend/` is a browser console for the digital twin. It has four modules:
 
 1. **Monitor.** The twin running live: a sweeping ECG strip with heart rate and ectopic beats, and the model's state space in 3D (the point circling the unit circle, z lifted off it).
-2. **Morphology.** The 15 wave parameters (a, b, θ for P, Q, R, S, T) as sliders, the beat split into each wave's contribution, and a dial to drag the wave angles.
+2. **Morphology.** The 15 wave parameters (a, b, θ for P, Q, R, S, T) as sliders, the beat split into each wave's contribution, and a dial to drag the wave angles. With the server running, the slider beat is drawn next to SimDCGAN (or DCGAN) beats of the same class.
 3. **Calibrate.** Fit the twin to one beat (animated, five starting points), then try what-ifs on the fitted twin (T wave ×2, wide QRS, …).
-4. **Generate.** Real beats next to DCGAN and SimDCGAN beats, with MMD, diversity and high-frequency share computed on the batch shown.
+4. **Generate.** Real beats next to DCGAN and SimDCGAN beats, with MMD, diversity and high-frequency share computed on the batch shown. **Download CSV** saves the beats shown; every row says whether it is real or synthetic and where it came from.
 
 The simulator and the fitting run in the browser (a TypeScript port of `ecgsyn.py`, checked against the PyTorch model in `frontend/src/engine/engine.test.ts`), so modules 1–3 work without the server. Real beats, the generators and the fitted class presets come from the server, which wraps `simheart.api`:
 
