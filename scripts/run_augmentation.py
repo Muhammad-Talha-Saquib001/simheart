@@ -6,6 +6,7 @@ Run from the repository root, after scripts/evaluate_generators.py:
     .venv/bin/python scripts/run_augmentation.py --tstr
     .venv/bin/python scripts/run_augmentation.py --whole-database   # the paper's protocol
     .venv/bin/python scripts/run_augmentation.py --classes V --setups simdcgan_warmup  # Phase 13
+    .venv/bin/python scripts/run_augmentation.py --rr        # Phase 18 timing study
 
 For every class and seed: train a base classifier on real training beats, then fine-tune a
 copy of it for the same number of epochs with each setup (real-only control, oversampling,
@@ -18,9 +19,14 @@ outputs/experiments/paper_protocol/ and every model is also scored on the whole 
 (train + validation + test records), as the SimGANs paper's Table 1 does, and on each part:
 seen (training patients), validation and unseen (DS2) patients.
 
-Reads:  configs/classifier.yaml, data/processed/, data/synthetic/
+With --rr (Phase 18, decision log §31), only the real-only control is repeated, into
+outputs/experiments/rr/, with two beat-timing features (data/processed/rr_features.npz,
+built on first use) joined to every beat.
+
+Reads:  configs/classifier.yaml, data/processed/, data/synthetic/ (and data/raw/ for --rr)
 Writes: outputs/experiments/{results.jsonl, base/, scores/}
-        (with --whole-database: outputs/experiments/paper_protocol/, same layout)
+        (with --whole-database: outputs/experiments/paper_protocol/, same layout;
+        with --rr: outputs/experiments/rr/, same layout)
 """
 
 import argparse
@@ -47,6 +53,7 @@ from simheart.classification.metrics import (
     scores_at_threshold,
 )
 from simheart.classification.train import ClassifierConfig, predict_scores, train_classifier
+from simheart.data.rr import FEATURES, RR_FILE, build_cache, load_rr
 from simheart.data.synthetic import ALL_METHODS, METHODS
 from simheart.utils import get_device, load_config, set_seed
 
@@ -132,7 +139,12 @@ def main() -> None:
     parser.add_argument(
         "--whole-database", action="store_true", help="the paper's protocol (paper_protocol/)"
     )
+    parser.add_argument(
+        "--rr", action="store_true", help="real-only control with beat-timing features (rr/)"
+    )
     args = parser.parse_args()
+    if args.rr and (args.tstr or args.whole_database or args.setups or args.amounts):
+        parser.error("--rr repeats only the real-only control")
     if args.tstr and args.whole_database:
         parser.error("--whole-database repeats the augmentation runs only")
     if args.tstr and args.setups and "oversample" in args.setups:
@@ -143,6 +155,10 @@ def main() -> None:
     out = ROOT / config["out_dir"]
     if args.whole_database:
         out = out / "paper_protocol"
+    if args.rr:
+        out = out / "rr"
+        if not (processed / RR_FILE).exists():
+            build_cache(processed, ROOT / load_config(ROOT / "configs" / "data.yaml")["raw_dir"])
     (out / "base").mkdir(parents=True, exist_ok=True)
     (out / "scores").mkdir(parents=True, exist_ok=True)
     results_path = out / "results.jsonl"
@@ -151,7 +167,12 @@ def main() -> None:
     if args.settings:
         choice = json.loads(args.settings.read_text(encoding="utf-8"))
         training |= {k: choice[k] for k in ("lr", "base_epochs", "finetune_epochs")}
-    settings = ClassifierConfig(**training)
+    settings = ClassifierConfig(**training, extra_features=len(FEATURES) if args.rr else 0)
+
+    def with_rr(x: np.ndarray, split: str) -> np.ndarray:
+        """Join the timing features to each beat (--rr only)."""
+        return np.concatenate([x, load_rr(processed, split)], axis=1) if args.rr else x
+
     print(f"Settings: {settings}", flush=True)
     device = get_device()
 
@@ -178,9 +199,9 @@ def main() -> None:
         x_val, y_val, _ = real_binary(processed, "validation", beat_type)
         x_test, y_test, records = real_binary(processed, "test", beat_type)
         sets = {
-            "x_val": x_val,
+            "x_val": with_rr(x_val, "validation"),
             "y_val": y_val,
-            "x_test": x_test,
+            "x_test": with_rr(x_test, "test"),
             "y_test": y_test,
             "strict": strict_mask(records),
         }
@@ -192,7 +213,7 @@ def main() -> None:
                 methods = args.setups or METHODS
                 jobs = [("tstr", method, config["tstr_amount"]) for method in methods]
             else:
-                setups = args.setups or config["setups"]
+                setups = [] if args.rr else args.setups or config["setups"]
                 jobs = [("augment", "real", 0.0)]
                 amounts = args.amounts or config["amounts"]
                 jobs += [("augment", s, a) for s in setups for a in amounts]
@@ -202,6 +223,7 @@ def main() -> None:
                 set_seed(seed)
                 began = time.time()
                 x, y = augmented_training_set(processed, synthetic, beat_type, "real", 0, seed)
+                x = with_rr(x, "train")
                 state, _ = train_classifier(x, y, settings.base_epochs, settings, device, seed=seed)
                 torch.save(state, base_path.with_suffix(".tmp"))
                 os.replace(base_path.with_suffix(".tmp"), base_path)
@@ -242,6 +264,7 @@ def main() -> None:
                     x, y = augmented_training_set(
                         processed, synthetic, beat_type, setup, amount, seed
                     )
+                    x = with_rr(x, "train")  # --rr runs only the real-only control
                     state, _ = train_classifier(
                         x,
                         y,

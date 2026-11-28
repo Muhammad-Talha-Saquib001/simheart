@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from simheart.classification.model import KachueeResNet
+from simheart.classification.model import KachueeResNet, extra_features_of
 
 
 def use_tuned_cudnn() -> None:
@@ -28,6 +28,7 @@ class ClassifierConfig:
     finetune_epochs: int = 5
     lr: float = 1e-3
     batch_size: int = 256
+    extra_features: int = 0  # per-beat features after the 216 samples (Phase 18 timing study)
 
 
 def train_classifier(
@@ -49,7 +50,7 @@ def train_classifier(
     use_tuned_cudnn()
     generator = torch.Generator().manual_seed(seed)
     torch.manual_seed(seed)
-    model = KachueeResNet().to(device)
+    model = KachueeResNet(extra_features=config.extra_features).to(device)
     if init_state is not None:
         model.load_state_dict(init_state)
     optimizer = torch.optim.Adam(model.parameters(), lr=config.lr)
@@ -86,7 +87,7 @@ def predict_scores(
     """Probability that each beat belongs to the positive class: [N]."""
     use_tuned_cudnn()
     if isinstance(model_or_state, dict):
-        model = KachueeResNet().to(device)
+        model = KachueeResNet(extra_features=extra_features_of(model_or_state)).to(device)
         model.load_state_dict(model_or_state)
     else:
         model = model_or_state

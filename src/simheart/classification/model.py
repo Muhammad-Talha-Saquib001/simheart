@@ -7,6 +7,10 @@ of size 5. Kachuee et al. used 187-sample beats at 125 Hz; here the input is our
 classifier answers "is this beat of class c?" (one-vs-rest, as in the SimGANs paper).
 
 Sequence length through the blocks: 216 -> 106 -> 51 -> 24 -> 10 -> 3.
+
+With ``extra_features=k`` (the timing study, Phase 18) the input is [B, 216 + k]: the last k
+values are per-beat features (RR intervals) joined to the convolutional features before the
+first fully connected layer. With k = 0 (the default) the model is exactly the one above.
 """
 
 import torch
@@ -32,15 +36,16 @@ class ResidualBlock(nn.Module):
 class KachueeResNet(nn.Module):
     """Beat [B, 216] or [B, 1, 216] -> logit [B] (positive means "class c")."""
 
-    def __init__(self, length: int = 216) -> None:
+    def __init__(self, length: int = 216, extra_features: int = 0) -> None:
         super().__init__()
+        self.extra_features = extra_features
         self.stem = nn.Conv1d(1, CHANNELS, KERNEL, padding=KERNEL // 2)
         self.blocks = nn.Sequential(*[ResidualBlock() for _ in range(N_BLOCKS)])
         for _ in range(N_BLOCKS):
             length = (length - 5) // 2 + 1
         self.head = nn.Sequential(
             nn.Flatten(),
-            nn.Linear(CHANNELS * length, 32),
+            nn.Linear(CHANNELS * length + extra_features, 32),
             nn.ReLU(),
             nn.Linear(32, 32),
             nn.ReLU(),
@@ -48,5 +53,16 @@ class KachueeResNet(nn.Module):
         )
 
     def forward(self, beats: torch.Tensor) -> torch.Tensor:
-        x = self.stem(beats.reshape(len(beats), 1, -1))
-        return self.head(self.blocks(x)).view(-1)
+        beats = beats.reshape(len(beats), -1)
+        k = self.extra_features
+        signal = beats[:, :-k] if k else beats
+        x = self.blocks(self.stem(signal.unsqueeze(1))).flatten(1)
+        if k:
+            x = torch.cat([x, beats[:, -k:]], dim=1)
+        return self.head(x).view(-1)
+
+
+def extra_features_of(state: dict) -> int:
+    """How many per-beat features a saved model takes (0 for the plain classifier)."""
+    probe = KachueeResNet()
+    return state["head.1.weight"].shape[1] - probe.head[1].in_features
