@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useTwin } from "../backend";
+import { useEffect, useMemo, useState } from "react";
+import { backend, useTwin, type BeatsResponse } from "../backend";
 import { FIELDS, MS_PER_RAD, TIME_MS, WAVES, cloneParams, decompose, modelIntervals, simulate, stats, type Field, type Params, type Wave } from "../engine/ecgsyn";
 import type { BeatClass } from "../engine/rhythm";
 import { CycleDial } from "../ui/CycleDial";
@@ -63,6 +63,91 @@ export function WaveControls({
         </div>
       ))}
     </div>
+  );
+}
+
+type GanModel = "simdcgan" | "dcgan";
+const GAN_LABEL: Record<GanModel, string> = { simdcgan: "SimDCGAN", dcgan: "DCGAN" };
+const GAN_COLOR: Record<GanModel, string> = { simdcgan: C.simgan, dcgan: C.dcgan };
+const GAN_BEATS = 8;
+
+/** The slider beat (raw simulator output) on the same axes as beats drawn from a trained GAN of the same class. */
+function GanComparison({ cls, beat }: { cls: BeatClass; beat: Float64Array }) {
+  const twin = useTwin();
+  const online = twin.status?.bundle === true;
+  const [model, setModel] = useState<GanModel>("simdcgan");
+  const [rs, setRs] = useState(0);
+  const [data, setData] = useState<BeatsResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const trained = cls !== "N";
+
+  useEffect(() => {
+    if (!online || !trained) return;
+    let alive = true;
+    setData(null);
+    setError(null);
+    backend
+      .generate({ beat_type: cls, n: GAN_BEATS, model, random_state: rs })
+      .then((d) => alive && setData(d))
+      .catch((e) => alive && setError(String(e?.message ?? e)));
+    return () => {
+      alive = false;
+    };
+  }, [online, trained, cls, model, rs]);
+
+  const color = GAN_COLOR[model];
+  return (
+    <Panel
+      code="F"
+      title={`Twin next to ${GAN_LABEL[model]} beats · class ${cls}`}
+      right={
+        online && trained ? (
+          <>
+            <Seg value={model} options={["simdcgan", "dcgan"] as const} onChange={setModel} labels={GAN_LABEL} />
+            <button className="btn ghost" onClick={() => setRs((r) => r + 1)} disabled={!data && !error}>
+              Resample
+            </button>
+            <span className="tag syn">synthetic</span>
+          </>
+        ) : undefined
+      }
+      flush
+    >
+      {!trained ? (
+        <div className="panel-body">
+          <div className="note">The generators were trained for S, V and F only. Pick one of them to compare the twin with generated beats.</div>
+        </div>
+      ) : !online ? (
+        <div className="panel-body">
+          <div className="note">
+            {twin.link === "online"
+              ? "The server is running without the model bundle, so no generated beats can be drawn. The sliders keep working."
+              : "Start the SimHeart server to draw generated beats here. The sliders keep working without it."}
+          </div>
+        </div>
+      ) : error ? (
+        <div className="panel-body">
+          <div className="note">{error}</div>
+        </div>
+      ) : (
+        <div style={{ padding: "6px 6px 0" }}>
+          <TracePlot
+            x={TIME_MS}
+            height={220}
+            series={[
+              ...(data?.values ?? []).map((v) => ({ y: v, color, width: 0.9, alpha: 0.35 })),
+              { y: beat, color: C.twin, width: 2, glow: true, label: "twin" },
+            ]}
+          />
+          <div className="hint" style={{ padding: "4px 8px 8px", display: "flex", justifyContent: "space-between", gap: 8 }}>
+            <span>
+              {data ? `${data.values.length} ${GAN_LABEL[model]} beats · seed ${data.info.seed}` : "Sampling…"} · bright line = twin
+            </span>
+            <span>synthetic · not real patient data</span>
+          </div>
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -167,6 +252,8 @@ export function Morphology() {
               <Readout k="QT (model)" help="Time from the start of Q to the end of T, read from the parameters" v={Math.round(iv.qt)} unit="ms" sub={delta(iv.qt, ivRef.qt)} />
             </div>
           </Panel>
+
+          <GanComparison cls={cls} beat={z} />
 
           <Panel
             code="C"

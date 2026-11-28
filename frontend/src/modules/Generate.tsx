@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { backend, useTwin, type BeatsResponse } from "../backend";
+import { NOTICE, backend, useTwin, type BeatsResponse } from "../backend";
 import { TIME_MS } from "../engine/ecgsyn";
+import { beatsToCsv } from "../engine/exportCsv";
 import { envelope, hfFraction, meanPairwise, medianOf, mmdRbf } from "../engine/metrics";
 import { C, Legend, TracePlot } from "../ui/Plot";
 import { Hint } from "../ui/Hint";
@@ -85,6 +86,19 @@ export function Generate() {
     return out;
   }, [data]);
 
+  const download = () => {
+    const batches = (["real", "dcgan", "simdcgan"] as const)
+      .filter((s) => data[s])
+      .map((s) => ({ source: s, response: data[s]!, randomState: rs }));
+    const csv = beatsToCsv(batches, status?.notice || NOTICE);
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `simheart-${cls}-batch-${rs}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (!online) return <Offline linkOnline={twin.link === "online"} error={status?.bundle_error ?? null} />;
 
   return (
@@ -100,6 +114,14 @@ export function Generate() {
           <Seg value={n} options={[16, 32, 64] as const} onChange={setN} labels={{ 16: "n 16", 32: "n 32", 64: "n 64" }} />
           <button className="btn primary" onClick={() => setRs((r) => r + 1)} disabled={busy}>
             {busy ? "Sampling…" : "Resample"}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={download}
+            disabled={busy || !(data.real || data.dcgan || data.simdcgan)}
+            title="Save the beats shown as CSV; every row says whether it is real or synthetic"
+          >
+            Download CSV
           </button>
         </div>
       </div>
