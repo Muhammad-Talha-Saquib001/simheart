@@ -28,14 +28,14 @@ Check that PyTorch sees the GPU:
 .venv/bin/python scripts/prepare_data.py
 ```
 
-This downloads the MIT-BIH Arrhythmia Database (about 100 MB) into `data/raw/`, cuts every N, S, V and F beat into a 216-sample window (200 ms before to 400 ms after the R-peak, lead MLII), and writes:
+The 44 MIT-BIH records used (83 MB) are included in `data/raw/mitdb/`; see [data/raw/README.md](data/raw/README.md) for the source and licence. Any missing record is downloaded from PhysioNet. The script cuts every N, S, V and F beat into a 216-sample window (200 ms before to 400 ms after the R-peak, lead MLII), and writes:
 
 - `data/processed/beats.npz`: beats in millivolts with their class, record, patient and R-peak position.
 - `data/processed/splits.json`: the patient-level train / validation / test record lists.
 - `outputs/tables/`: class counts per record and per split, and every annotation that was left out and why.
 - `outputs/figures/examples_by_class.png`: example beats of each class.
 
-Settings are in `configs/data.yaml`. `data/` and `outputs/` are not tracked by Git.
+Settings are in `configs/data.yaml`. Apart from the raw records, `data/` and `outputs/` are not tracked by Git.
 
 ## Reproduce the results
 

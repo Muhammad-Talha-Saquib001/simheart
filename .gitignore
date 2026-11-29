@@ -221,7 +221,11 @@ __marimo__/
 
 # SimHeart: downloaded data, run outputs and model checkpoints
 # (anchored with "/" so src/simheart/data/ is still tracked)
-/data/
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/mitdb/
+!/data/raw/README.md
 /outputs/
 /checkpoints/
 /exports/
