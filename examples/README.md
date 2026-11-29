@@ -10,7 +10,7 @@ These files are a small example set: 20 synthetic beats for each class (S, V, F)
 | `source` | `simulator`, `dcgan` or `simdcgan`. |
 | `class` | `S` (supraventricular ectopic), `V` (ventricular ectopic) or `F` (fusion). |
 | `seed` | The generator's training seed. The GAN beats come from the console's default checkpoint (lowest validation MMD); the simulator beats come from seed 0. |
-| `s000`–`s215` | The beat: 216 samples at 360 Hz, from 200 ms before to 397 ms after the R peak (`s072`). |
+| `s000` to `s215` | The beat: 216 samples at 360 Hz, from 200 ms before to 397 ms after the R peak (`s072`). |
 
 **Units.** Each beat is scaled to the simulator's range (−0.01563 to 0.042557), the same scale the classifier was trained on, so amplitudes aren't millivolts. To fit one beat in the console's **Calibrate** module, save its 216 values as a single column.
 

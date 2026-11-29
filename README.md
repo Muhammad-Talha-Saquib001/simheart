@@ -1,13 +1,15 @@
 # simheart
-Physics-informed GAN for synthetic arrhythmia ECG generation. A PyTorch implementation of SimGANs (ICML 2020) on MIT-BIH.
+SimHeart creates synthetic heartbeats of rare types and tests whether they help a classifier find those rare beats in new patients. It is a PyTorch version of SimGANs (ICML 2020): a GAN whose training is guided by a mathematical model of the heart. It uses the MIT-BIH Arrhythmia Database.
 
-AI4009 Generative AI course project (Fall 2026, FAST NUCES Karachi), by Muhammad Talha Saquib, Ahsan Faizan and Moazzam Junaid.
+Course project for AI4009 Generative AI (Fall 2026, FAST NUCES Karachi), by Muhammad Talha Saquib, Ahsan Faizan and Moazzam Junaid.
 
 ## Submission contents
 
+Where to find each part of the submission:
+
 | Item | Where |
 |---|---|
-| Technical report | [docs/simheart-technical-report.pdf](docs/simheart-technical-report.pdf) (Markdown source: [docs/simheart-technical-report.md](docs/simheart-technical-report.md)) |
+| Technical report | [docs/simheart-technical-report.pdf](docs/simheart-technical-report.pdf) (made from [docs/simheart-technical-report.md](docs/simheart-technical-report.md) by `scripts/build_report_pdf.py`) |
 | Project proposal | [docs/project-proposal.docx](docs/project-proposal.docx) |
 | Presentation | [docs/simheart-presentation.pptx](docs/simheart-presentation.pptx) |
 | Research paper followed | [papers/](papers/) (SimGANs, Golany et al., ICML 2020) |
@@ -17,7 +19,7 @@ AI4009 Generative AI course project (Fall 2026, FAST NUCES Karachi), by Muhammad
 | Code, scripts and tests | [src/simheart/](src/simheart/), [scripts/](scripts/), [configs/](configs/), [tests/](tests/) |
 | Labelled synthetic examples | [examples/](examples/) |
 
-The trained models (about 270 MB) are not stored in the repository. `scripts/reproduce_results.py` trains them and `scripts/export_models.py` builds the model bundle the notebook and the console use.
+The trained models (about 270 MB) are too large to store here. `scripts/reproduce_results.py` trains them, and `scripts/export_models.py` packs them into the model bundle that the notebook and the console use.
 
 ## Setup
 
@@ -79,8 +81,8 @@ After [setup](#setup) and [data preparation](#prepare-the-data), three commands 
 11. its summary and a reproducibility check;
 12. a training-reliability study: DCGAN, SimDCGAN and SimDCGAN with a warm-up of the Euler loss, V only, 10 seeds each;
 13. its failure rates and the warm-up's effect;
-14. to 17. a supplementary V augmentation with the warm-up generators (seeds 0–2): their evaluation and synthetic sets, augmentation, train-on-synthetic and a summary with confidence intervals on the same bootstrap replicates;
-18. to 21. the main V comparison repeated over 10 generators per model (seeds 3–9 added): their evaluation, augmentation, train-on-synthetic and a summary;
+14. to 17. a supplementary V augmentation with the warm-up generators (seeds 0 to 2): their evaluation and synthetic sets, augmentation, train-on-synthetic and a summary with confidence intervals on the same bootstrap replicates;
+18. to 21. the main V comparison repeated over 10 generators per model (seeds 3 to 9 added): their evaluation, augmentation, train-on-synthetic and a summary;
 22. to 26. an ablation of the Euler loss on V (weight ¼× and 4×, best-of-16 pairing, the paper's Gaussian sampler; 10 seeds each, all with the warm-up): training, evaluation, augmentation at 1×, train-on-synthetic and a summary;
 27. to 29. a stabilisation attempt for the S and F GANs (spectral normalisation and label smoothing in the discriminator, 3 seeds): training, evaluation and a summary;
 30. to 32. WGAN-GP for the S and F GANs (the proposal's fallback for unstable training, 3 seeds): training, evaluation and a summary;
@@ -88,7 +90,7 @@ After [setup](#setup) and [data preparation](#prepare-the-data), three commands 
 35. the proposal's remaining measures: discriminative score, NeuroKit2 wave intervals and PCA/t-SNE embeddings;
 36. the report package.
 
-Steps 18–36 can also run unattended with `scripts/run_queue.py`: one step at a time, with step markers so a rerun resumes where it stopped, a free-memory watchdog and a progress log (see its docstring for the launch command).
+Steps 18 to 36 can also run unattended with `scripts/run_queue.py`: one step at a time, with step markers so a rerun resumes where it stopped, a free-memory watchdog and a progress log (see its docstring for the launch command).
 
 Decisions that could otherwise be tuned on test data follow pre-set rules that use validation data only (`simheart.reporting`):
 - **Classifier settings:** the learning rate with the best validation AP, then the best epoch count at that rate.
@@ -178,7 +180,7 @@ what_if = api.simulate(fitted["params"], fitted["z0"])
 3. **Calibrate.** Fit the twin to one beat (animated, five starting points), then try what-ifs on the fitted twin (T wave ×2, wide QRS, …).
 4. **Generate.** Real beats next to DCGAN and SimDCGAN beats, with MMD, diversity and high-frequency share computed on the batch shown. **Download CSV** saves the beats shown; every row says whether it is real or synthetic and where it came from.
 
-The simulator and the fitting run in the browser (a TypeScript port of `ecgsyn.py`, checked against the PyTorch model in `frontend/src/engine/engine.test.ts`), so modules 1–3 work without the server. Real beats, the generators and the fitted class presets come from the server, which wraps `simheart.api`:
+The simulator and the fitting run in the browser (a TypeScript port of `ecgsyn.py`, checked against the PyTorch model in `frontend/src/engine/engine.test.ts`), so modules 1 to 3 work without the server. Real beats, the generators and the fitted class presets come from the server, which wraps `simheart.api`:
 
 ```bash
 .venv/bin/pip install --no-cache-dir fastapi uvicorn                # once
