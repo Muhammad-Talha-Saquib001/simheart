@@ -1,4 +1,22 @@
-# SimHeart Technical Report
+# SimHeart: Physics-Informed GAN for Synthetic Arrhythmia ECG Generation
+
+**Technical report**
+
+AI4009 – Generative AI (Fall 2026) · Section BCS-7A<br>
+Instructor: Dr. Usman Ali<br>
+FAST NUCES, Karachi Campus
+
+| Team member | Student ID | Role |
+|---|---|---|
+| Muhammad Talha Saquib | 23K-0639 | Modelling, data pipeline and experiments |
+| Ahsan Faizan | 23K-0615 | SimHeart console (user interface) |
+| Moazzam Junaid | 23K-0630 | Medical review, report and presentation |
+
+**GitHub repository:** <https://github.com/Muhammad-Talha-Saquib001/simheart>
+
+**Date:** 29 November 2026
+
+**Contents:** 1. Introduction · 2. Methods · 3. Results and interpretation · 4. Medical review · 5. Responsible AI and limitations · 6. Conclusion · 7. Contributions · References
 
 ## 1. Introduction
 

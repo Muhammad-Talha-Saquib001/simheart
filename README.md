@@ -1,6 +1,24 @@
 # simheart
 Physics-informed GAN for synthetic arrhythmia ECG generation. A PyTorch implementation of SimGANs (ICML 2020) on MIT-BIH.
 
+AI4009 Generative AI course project (Fall 2026, FAST NUCES Karachi), by Muhammad Talha Saquib, Ahsan Faizan and Moazzam Junaid.
+
+## Submission contents
+
+| Item | Where |
+|---|---|
+| Technical report | [docs/simheart-technical-report.pdf](docs/simheart-technical-report.pdf) (Markdown source: [docs/simheart-technical-report.md](docs/simheart-technical-report.md)) |
+| Project proposal | [docs/project-proposal.docx](docs/project-proposal.docx) |
+| Presentation | [docs/simheart-presentation.pptx](docs/simheart-presentation.pptx) |
+| Research paper followed | [papers/](papers/) (SimGANs, Golany et al., ICML 2020) |
+| Dataset | [data/raw/mitdb/](data/raw/) (MIT-BIH Arrhythmia Database, the 44 records used) |
+| Notebook | [notebooks/walkthrough.ipynb](notebooks/walkthrough.ipynb) |
+| Application | [frontend/](frontend/) (the SimHeart console) and [src/simheart/server.py](src/simheart/server.py) (its server); see [SimHeart console](#simheart-console-web-user-interface) |
+| Code, scripts and tests | [src/simheart/](src/simheart/), [scripts/](scripts/), [configs/](configs/), [tests/](tests/) |
+| Labelled synthetic examples | [examples/](examples/) |
+
+The trained models (about 270 MB) are not stored in the repository. `scripts/reproduce_results.py` trains them and `scripts/export_models.py` builds the model bundle the notebook and the console use.
+
 ## Setup
 
 Requires Python 3.11 or newer (developed on 3.14) and, for training, an NVIDIA GPU.
